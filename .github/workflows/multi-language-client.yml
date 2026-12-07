@@ -1,5 +1,6 @@
 name: Multi-Language Client
 on:
+  workflow_dispatch:
   push:
     branches: [codex/test-windows-maven-cold-cache]
     paths: ['.github/workflows/multi-language-client.yml']
