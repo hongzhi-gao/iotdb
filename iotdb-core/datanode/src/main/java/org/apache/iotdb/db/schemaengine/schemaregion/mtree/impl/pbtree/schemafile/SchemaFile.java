@@ -250,7 +250,13 @@ public class SchemaFile implements ISchemaFile {
       }
     }
     pageManager.writeMNode(node);
-    updateHeaderBuffer();
+    try {
+      updateHeaderBuffer();
+    } catch (IOException e) {
+      // The pages already contain these children. Retrying them as inserts would duplicate keys.
+      ICachedMNodeContainer.getCachedMNodeContainer(node).moveFlushedNewChildrenToUpdateBuffer();
+      throw e;
+    }
   }
 
   @Override
@@ -417,7 +423,8 @@ public class SchemaFile implements ISchemaFile {
     }
   }
 
-  private void updateHeaderBuffer() throws IOException {
+  // Keep the shared header buffer exclusive through the last short write.
+  private synchronized void updateHeaderBuffer() throws IOException {
     headerContent.clear();
 
     ReadWriteIOUtils.write(pageManager.getLastPageIndex(), headerContent);

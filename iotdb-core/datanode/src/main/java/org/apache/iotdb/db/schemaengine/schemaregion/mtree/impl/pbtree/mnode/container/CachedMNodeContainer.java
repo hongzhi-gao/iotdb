@@ -335,6 +335,20 @@ public class CachedMNodeContainer implements ICachedMNodeContainer {
   }
 
   @Override
+  public synchronized void moveFlushedNewChildrenToUpdateBuffer() {
+    Map<String, ICachedMNode> flushed = getNewChildFlushingBuffer();
+    if (flushed.isEmpty()) {
+      return;
+    }
+    if (updatedChildBuffer == null) {
+      updatedChildBuffer = new MNodeUpdateChildBuffer();
+    }
+    for (String name : flushed.keySet()) {
+      updatedChildBuffer.put(name, newChildBuffer.removeFromFlushingBuffer(name));
+    }
+  }
+
+  @Override
   public synchronized void moveMNodeFromNewChildBufferToCache(String name) {
     ICachedMNode node = getNewChildBuffer().removeFromFlushingBuffer(name);
     if (childCache == null) {

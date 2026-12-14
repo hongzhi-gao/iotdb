@@ -56,6 +56,8 @@ public interface ICachedMNodeContainer extends IMNodeContainer<ICachedMNode> {
 
   void transferAllBufferReceivingToFlushing();
 
+  void moveFlushedNewChildrenToUpdateBuffer();
+
   void loadChildrenFromDisk(Map<String, ICachedMNode> children);
 
   void addChildToCache(ICachedMNode node);

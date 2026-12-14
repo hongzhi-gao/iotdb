@@ -112,6 +112,50 @@ public class SchemaFileTest {
   }
 
   @Test
+  public void testRetryAfterHeaderWriteFailure() throws Exception {
+    SchemaFile sf = SchemaFile.initSchemaFile("root.sg", TEST_SCHEMA_REGION_ID);
+    try {
+      ICachedMNode database = sf.init();
+      ICachedMNode device = nodeFactory.createDeviceMNode(database, "d0").getAsMNode();
+      database.addChild(device);
+      writeMNodeInTest(sf, database);
+      device.addChild(getMeasurementNode(device, "s0", "alias_s0"));
+
+      // The page manager keeps its real channel. Fail only the subsequent file header write.
+      FileChannel original = (FileChannel) getField(SchemaFile.class, sf, "channel");
+      FileChannel stalled = mock(FileChannel.class);
+      setField(SchemaFile.class, sf, "channel", stalled);
+      try {
+        writeMNodeInTest(sf, device);
+        Assert.fail("A stalled header write must fail the flush");
+      } catch (IOException e) {
+        Assert.assertEquals(
+            UtilMessages.EXCEPTION_FILE_CHANNEL_WRITE_MADE_NO_PROGRESS_B0F24ACD, e.getMessage());
+      } finally {
+        setField(SchemaFile.class, sf, "channel", original);
+      }
+
+      // Only s0 is already on disk. A child received before the retry still needs an insert.
+      device.addChild(getMeasurementNode(device, "s1", "alias_s1"));
+      writeMNodeInTest(sf, device);
+    } finally {
+      sf.close();
+    }
+
+    SchemaFile reopened = SchemaFile.loadSchemaFile("root.sg", TEST_SCHEMA_REGION_ID);
+    try {
+      ICachedMNode device = reopened.getChildNode(reopened.init(), "d0");
+      for (String name : Arrays.asList("s0", "s1")) {
+        Assert.assertEquals(
+            "alias_" + name,
+            reopened.getChildNode(device, name).getAsMeasurementMNode().getAlias());
+      }
+    } finally {
+      reopened.close();
+    }
+  }
+
+  @Test
   public void testInitialHeaderHandlesShortWrites() throws Exception {
     SchemaFile sf = SchemaFile.initSchemaFile("root.shortHeader", TEST_SCHEMA_REGION_ID);
     sf.close();
